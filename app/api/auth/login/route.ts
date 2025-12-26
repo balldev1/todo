@@ -49,7 +49,6 @@ export async function POST(req: Request) {
       user: {
         id: user._id,
         username: user.username,
-        token,
       },
     });
 
