@@ -12,26 +12,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { taskId, date, status } = await req.json();
-    if (!taskId || !date || !status) {
+    const { taskId, finishedTime, date } = await req.json();
+    if (!taskId || !date || !finishedTime) {
       return NextResponse.json(
-        { message: "taskId, date, status are required" },
+        { message: "taskId, finishedTime ,date are required" },
         { status: 400 }
       );
     }
 
     await dbConnect();
 
-    const day = new Date(date);
-    day.setHours(0, 0, 0, 0);
+    // const day = new Date(date);
+    // day.setHours(0, 0, 0, 0);
 
     const log = await TaskLog.findOneAndUpdate(
       {
         userId: payload.userId,
         taskId: new mongoose.Types.ObjectId(taskId),
-        date: day,
+        finishedTime: finishedTime,
+        date: date,
       },
-      { status },
+      { status: "pedding" },
       {
         upsert: true,
         new: true,
@@ -54,12 +55,19 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
+
     const date = searchParams.get("date");
+    const status = searchParams.get("status");
+    const page = Number(searchParams.get("page") || 1);
+    const limit = Number(searchParams.get("limit") || 10);
+
+    const skip = (page - 1) * limit;
 
     await dbConnect();
 
     const query: any = { userId: payload.userId };
 
+    // filter by date (ทั้งวัน)
     if (date) {
       const day = new Date(date);
       day.setHours(0, 0, 0, 0);
@@ -69,11 +77,29 @@ export async function GET(req: Request) {
       query.date = { $gte: day, $lt: next };
     }
 
-    const logs = await TaskLog.find(query)
-      .populate("taskId", "name")
-      .sort({ date: -1 });
+    if (status) {
+      query.status = status;
+    }
 
-    return NextResponse.json(logs);
+    // ดึงข้อมูล + นับจำนวนทั้งหมด
+    const [logs, total] = await Promise.all([
+      TaskLog.find(query)
+        .populate("taskId", "name")
+        .sort({ date: -1 })
+        .skip(skip)
+        .limit(limit),
+      TaskLog.countDocuments(query),
+    ]);
+
+    return NextResponse.json({
+      data: logs,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error: any) {
     return NextResponse.json({ message: error.message }, { status: 500 });
   }

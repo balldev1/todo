@@ -23,7 +23,7 @@ type AuthHomeProps = {
 export function AuthHome({ user, onAuthChange }: AuthHomeProps) {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [open, setOpen] = React.useState(false);
+  const [openAuth, setOpenAuth] = React.useState(false);
 
   const isDisabled = !email || !password;
 
@@ -38,7 +38,7 @@ export function AuthHome({ user, onAuthChange }: AuthHomeProps) {
         { withCredentials: true }
       );
 
-      setOpen(false);
+      setOpenAuth(false);
       await Swal.fire({
         icon: "success",
         title: "Login success",
@@ -60,19 +60,19 @@ export function AuthHome({ user, onAuthChange }: AuthHomeProps) {
   const handleLogout = async () => {
     await axios.post("/api/auth/logout", {}, { withCredentials: true });
 
-    setOpen(false);
+    setOpenAuth(false);
     await Swal.fire({
       icon: "success",
       title: "Logged out",
       timer: 1000,
       showConfirmButton: false,
     });
-    
+
     onAuthChange();
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={openAuth} onOpenChange={setOpenAuth}>
       <DialogTrigger className="hover:cursor-pointer">
         {user ? "Logout" : "Login"}
       </DialogTrigger>
