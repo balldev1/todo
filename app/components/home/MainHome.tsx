@@ -4,12 +4,19 @@ export type TaskLog = {
   _id: string;
   userId: string;
   status: string;
-  taskId: {
+  task: {
     _id: string;
     name?: string;
   } | null;
   date: string;
   finishedTime: string;
+};
+
+type FetchParams = {
+  name?: string;
+  page?: number;
+  status?: string;
+  searchDate?: string;
 };
 
 // ui
@@ -108,7 +115,7 @@ export const columns: ColumnDef<TaskLog>[] = [
     accessorKey: "taskName",
     header: "Task",
     cell: ({ row }) => {
-      const task = row.original.taskId;
+      const task = row.original.task;
       return <div>{task?.name ?? "-"}</div>;
     },
   },
@@ -190,6 +197,16 @@ export function MainHome() {
     string | undefined
   >();
   const [searchStatus, setSearchStatus] = React.useState<string | undefined>();
+  const [selectedName, setSelectedName] = React.useState<string | undefined>(
+    ""
+  );
+  const [searchName, setSearchName] = React.useState<string | undefined>();
+  const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(
+    undefined
+  );
+  const [searchDate, setSearchDate] = React.useState<Date | undefined>(
+    undefined
+  );
 
   // task-log
   const [taskLog, setTaskLog] = React.useState<TaskLog[]>([]);
@@ -198,7 +215,8 @@ export function MainHome() {
   const [totalPages, setTotalPages] = React.useState(1);
 
   // dialog
-  const [open, setOpen] = React.useState(false);
+  const [openSearchDate, setOpenSearchDate] = React.useState(false);
+  const [openStatus, setOpenStatus] = React.useState(false);
   const [openTask, setOpenTask] = React.useState(false);
   const [valueStatus, setValueStatus] = React.useState("");
   const [openDate, setOpenDate] = React.useState(false);
@@ -234,18 +252,21 @@ export function MainHome() {
   });
 
   // function
-  type FetchParams = {
-    page?: number;
-    status?: string;
-  };
 
-  const fetchTaskLog = async ({ page = 1, status }: FetchParams = {}) => {
+  const fetchTaskLog = async ({
+    page = 1,
+    status,
+    name,
+    searchDate,
+  }: FetchParams = {}) => {
     try {
       const res = await axios.get("/api/task-log", {
         params: {
           page,
           limit,
           ...(status && { status }),
+          ...(name && { name }),
+          ...(searchDate && { searchDate }),
         },
         withCredentials: true,
       });
@@ -332,25 +353,36 @@ export function MainHome() {
   const handleSearch = () => {
     setPage(1);
     setSearchStatus(selectedStatus || undefined);
+    setSearchName(selectedName || undefined);
+    setSearchDate(selectedDate || undefined);
   };
 
   const handleReset = () => {
     fetchTaskLog();
-    setSelectedStatus(undefined); // reset ค่าที่เลือก
-    setSearchStatus(undefined); // reset ค่าที่ใช้ search
+    setSelectedStatus(undefined);
+    setSearchStatus(undefined);
     setValueStatus("");
+    setSelectedName("");
+    setSelectedDate(undefined);
   };
 
   React.useEffect(() => {
     refreshAuth();
   }, []);
 
+  const formatDateTH = (date: Date) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bangkok",
+    }).format(date);
+
   React.useEffect(() => {
     fetchTaskLog({
       page,
       status: searchStatus,
+      name: searchName,
+      searchDate: searchDate ? formatDateTH(searchDate) : undefined,
     });
-  }, [page, searchStatus]);
+  }, [page, searchStatus, searchName, searchDate]);
 
   return (
     <div className="flex">
@@ -461,66 +493,104 @@ export function MainHome() {
               <div className="flex items-center py-4">
                 <div className=" flex gap-5">
                   {/* 2 select Month */}
-                  {/* <div>
-                    <Popover open={open} onOpenChange={setOpen}>
+                  <div className="flex flex-col gap-3">
+                    <Popover
+                      open={openSearchDate}
+                      onOpenChange={setOpenSearchDate}>
                       <PopoverTrigger asChild>
                         <Button
                           variant="outline"
-                          role="combobox"
-                          aria-expanded={open}
-                          className="w-[200px] justify-between">
-                          {value
-                            ? frameworks.find(
-                                (framework) => framework.value === value
-                              )?.label
-                            : "Select framework..."}
-                          <ChevronsUpDown className="opacity-50" />
+                          id="date"
+                          className="w-48 justify-between font-normal">
+                          {selectedDate
+                            ? selectedDate.toLocaleDateString()
+                            : "Select date"}
+                          <ChevronDownIcon />
                         </Button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-[200px] p-0">
-                        <Command>
-                          <CommandInput
-                            placeholder="Search framework..."
-                            className="h-9"
-                          />
-                          <CommandList>
-                            <CommandEmpty>No framework found.</CommandEmpty>
-                            <CommandGroup>
-                              {frameworks.map((framework) => (
-                                <CommandItem
-                                  key={framework.value}
-                                  value={framework.value}
-                                  onSelect={(currentValue) => {
-                                    setValue(
-                                      currentValue === value ? "" : currentValue
-                                    );
-                                    setOpen(false);
-                                  }}>
-                                  {framework.label}
-                                  <Check
-                                    className={cn(
-                                      "ml-auto",
-                                      value === framework.value
-                                        ? "opacity-100"
-                                        : "opacity-0"
-                                    )}
-                                  />
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
+                      <PopoverContent
+                        className="w-auto overflow-hidden p-0"
+                        align="start">
+                        <Calendar
+                          mode="single"
+                          selected={searchDate}
+                          captionLayout="dropdown"
+                          onSelect={(selectedDate) => {
+                            setSelectedDate(selectedDate);
+                            setOpenSearchDate(false);
+                          }}
+                        />
                       </PopoverContent>
                     </Popover>
-                  </div> */}
-                  {/* 3 select stutus */}
+                  </div>
+                  {/* 3 select search */}
                   <div>
-                    <Popover open={open} onOpenChange={setOpen}>
+                    <Input
+                      value={selectedName}
+                      onChange={(e) => setSelectedName(e.target.value)}
+                      type="text"
+                      id="text"
+                      placeholder="name"
+                    />
+                  </div>
+                  {/* <Popover open={open} onOpenChange={setOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={open}
+                        className="w-[200px] justify-between">
+                        {value
+                          ? frameworks.find(
+                              (framework) => framework.value === value
+                            )?.label
+                          : "Select framework..."}
+                        <ChevronsUpDown className="opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[200px] p-0">
+                      <Command>
+                        <CommandInput
+                          placeholder="Search framework..."
+                          className="h-9"
+                        />
+                        <CommandList>
+                          <CommandEmpty>No framework found.</CommandEmpty>
+                          <CommandGroup>
+                            {frameworks.map((framework) => (
+                              <CommandItem
+                                key={framework.value}
+                                value={framework.value}
+                                onSelect={(currentValue) => {
+                                  setValue(
+                                    currentValue === value ? "" : currentValue
+                                  );
+                                  setOpen(false);
+                                }}>
+                                {framework.label}
+                                <Check
+                                  className={cn(
+                                    "ml-auto",
+                                    value === framework.value
+                                      ? "opacity-100"
+                                      : "opacity-0"
+                                  )}
+                                />
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover> */}
+                  {/* 4 select stutus */}
+                  <div>
+                    <Popover open={openStatus} onOpenChange={setOpenStatus}>
                       <PopoverTrigger asChild>
                         <Button
                           variant="outline"
                           role="combobox"
-                          aria-expanded={open}
+                          aria-expanded={openStatus}
                           className="w-[200px] justify-between">
                           {valueStatus
                             ? status.find(
@@ -549,7 +619,7 @@ export function MainHome() {
                                         ? ""
                                         : currentValue
                                     );
-                                    setOpen(false);
+                                    setOpenStatus(false);
                                     setSelectedStatus(status.value);
                                   }}>
                                   {status.label}
@@ -569,59 +639,6 @@ export function MainHome() {
                       </PopoverContent>
                     </Popover>
                   </div>
-                  {/* 4 select search */}
-                  {/* <div>
-                    <Popover open={open} onOpenChange={setOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          aria-expanded={open}
-                          className="w-[200px] justify-between">
-                          {value
-                            ? frameworks.find(
-                                (framework) => framework.value === value
-                              )?.label
-                            : "Select framework..."}
-                          <ChevronsUpDown className="opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[200px] p-0">
-                        <Command>
-                          <CommandInput
-                            placeholder="Search framework..."
-                            className="h-9"
-                          />
-                          <CommandList>
-                            <CommandEmpty>No framework found.</CommandEmpty>
-                            <CommandGroup>
-                              {frameworks.map((framework) => (
-                                <CommandItem
-                                  key={framework.value}
-                                  value={framework.value}
-                                  onSelect={(currentValue) => {
-                                    setValue(
-                                      currentValue === value ? "" : currentValue
-                                    );
-                                    setOpen(false);
-                                  }}>
-                                  {framework.label}
-                                  <Check
-                                    className={cn(
-                                      "ml-auto",
-                                      value === framework.value
-                                        ? "opacity-100"
-                                        : "opacity-0"
-                                    )}
-                                  />
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                  </div> */}
                   <div onClick={handleSearch}>
                     <Button variant="outline">Button</Button>
                   </div>

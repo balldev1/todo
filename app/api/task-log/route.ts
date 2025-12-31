@@ -55,52 +55,77 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-
-    const date = searchParams.get("date");
+    const name = searchParams.get("name");
     const status = searchParams.get("status");
+    const date = searchParams.get("searchDate");
     const page = Number(searchParams.get("page") || 1);
     const limit = Number(searchParams.get("limit") || 10);
-
     const skip = (page - 1) * limit;
 
     await dbConnect();
 
-    const query: any = { userId: payload.userId };
+    const pipeline: any[] = [
+      {
+        $match: {
+          userId: new mongoose.Types.ObjectId(payload.userId),
+          ...(status && { status }),
+        },
+      },
+      {
+        $lookup: {
+          from: "tasks",
+          localField: "taskId",
+          foreignField: "_id",
+          as: "task",
+        },
+      },
+      { $unwind: "$task" },
+    ];
 
-    // filter by date (ทั้งวัน)
+    if (name) {
+      pipeline.push({
+        $match: {
+          "task.name": { $regex: name, $options: "i" },
+        },
+      });
+    }
+
     if (date) {
       const day = new Date(date);
-      day.setHours(0, 0, 0, 0);
+      day.setUTCHours(0, 0, 0, 0);
+
       const next = new Date(day);
-      next.setDate(day.getDate() + 1);
+      next.setUTCDate(day.getUTCDate() + 1);
 
-      query.date = { $gte: day, $lt: next };
+      pipeline.unshift({
+        $match: {
+          date: { $gte: day, $lt: next },
+        },
+      });
     }
 
-    if (status) {
-      query.status = status;
-    }
+    pipeline.push({ $sort: { date: -1 } }, { $skip: skip }, { $limit: limit });
 
-    // ดึงข้อมูล + นับจำนวนทั้งหมด
-    const [logs, total] = await Promise.all([
-      TaskLog.find(query)
-        .populate("taskId", "name")
-        .sort({ date: -1 })
-        .skip(skip)
-        .limit(limit),
-      TaskLog.countDocuments(query),
+    const countPipeline = pipeline.filter(
+      (p) => !p.$skip && !p.$limit && !p.$sort
+    );
+    countPipeline.push({ $count: "total" });
+
+    const [data, count] = await Promise.all([
+      TaskLog.aggregate(pipeline),
+      TaskLog.aggregate(countPipeline),
     ]);
 
     return NextResponse.json({
-      data: logs,
+      data,
       pagination: {
         page,
         limit,
-        total,
-        totalPages: Math.ceil(total / limit),
+        total: count[0]?.total || 0,
+        totalPages: Math.ceil((count[0]?.total || 0) / limit),
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ message: error.message }, { status: 500 });
+  } catch (err: any) {
+    return NextResponse.json({ message: err.message }, { status: 500 });
   }
 }
