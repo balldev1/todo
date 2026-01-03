@@ -1,6 +1,6 @@
 import mongoose, { Schema, Model, models } from "mongoose";
 
-export type TaskStatus = "success" | "pedding" | "reject" | "fail";
+export type TaskStatus = "success" | "pending" | "reject" | "fail";
 
 export interface ITaskLog {
   userId: mongoose.Types.ObjectId;
@@ -32,7 +32,7 @@ const TaskLogSchema = new Schema<ITaskLog>({
   },
   status: {
     type: String,
-    enum: ["success", "pedding", "reject", "fail"],
+    enum: ["success", "pending", "reject", "fail"],
     required: true,
   },
   createdAt: {
