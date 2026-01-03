@@ -8,6 +8,7 @@ export type TaskLog = {
     _id: string;
     name?: string;
   } | null;
+  name: string;
   date: string;
   finishedTime: string;
 };
@@ -33,7 +34,6 @@ import {
   Check,
   ChevronsUpDown,
   ChevronDownIcon,
-  ArrowUpDown,
   ChevronDown,
   MoreHorizontal,
   FilePlusCorner,
@@ -49,7 +49,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
@@ -124,8 +123,13 @@ export const columns: ColumnDef<TaskLog>[] = [
     accessorKey: "taskName",
     header: "งาน",
     cell: ({ row }) => {
-      const task = row.original.task;
-      return <div>{task?.name ?? "-"}</div>;
+      if (row.original.task) {
+        const taskMember = row.original.task;
+        return <div>{taskMember?.name ?? "-"}</div>;
+      } else {
+        const taskGuest = row.original;
+        return <div>{taskGuest?.name ?? "-"}</div>;
+      }
     },
   },
   {
@@ -914,7 +918,6 @@ export function MainHome() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              {/* {taskLog.length < 0 ?  */}
               <div className="overflow-hidden rounded-none border-none ">
                 <Table>
                   <TableHeader>
